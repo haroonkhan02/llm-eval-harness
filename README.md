@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/haroonkhan02/llm-eval-harness/actions/workflows/ci.yml"><img src="https://github.com/haroonkhan02/llm-eval-harness/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/haroonkhan02/llm-eval-harness/actions/workflows/eval-gate.yml"><img src="https://github.com/haroonkhan02/llm-eval-harness/actions/workflows/eval-gate.yml/badge.svg" alt="Eval gate"></a>
-  <img src="https://img.shields.io/badge/python-3.10--3.12-blue" alt="Python">
+  <img src="https://img.shields.io/badge/python-3.10--3.13-blue" alt="Python">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
 </p>
 
