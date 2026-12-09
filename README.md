@@ -13,17 +13,16 @@ go wrong, and when is a drop in quality between two runs real rather than noise.
 
 ## What it does
 
-- Loads the 3,355 expert votes and 2,400 GPT-4 votes of the MT-Bench human judgments and
-  measures judge vs. human agreement, Cohen's kappa and 95 % intervals from a bootstrap
-  over questions (votes on one question are correlated).
+- Loads the 3,355 expert and 2,400 GPT-4 votes of the MT-Bench human judgments; measures
+  agreement, Cohen's kappa and bootstrap intervals over questions.
 - Runs pairwise judges (Anthropic, or open-weight models locally with MLX) on both answer
   orders, logging tokens, cost and latency to a resumable JSONL store.
 - Measures position and length bias, and breaks disagreements down by category, expert
   consensus and how close the two models are.
-- Gates regressions: a paired sign test and bootstrap on per-item scores, run by a
-  GitHub Action that fails a pull request when the candidate is worse than the baseline.
-- Routes judging by cost: a cascade asks the cheap judge first and escalates to a stronger
-  one only when its verdict flips on the answer swap.
+- Gates regressions with a paired sign test and bootstrap, run by a GitHub Action that
+  fails a pull request when the candidate is worse than the baseline.
+- Routes judging by cost: a cheap judge goes first, a stronger one only if its verdict
+  flips on the answer swap.
 
 ```mermaid
 flowchart LR
@@ -53,8 +52,7 @@ Agreement is with the expert votes, ties included (S1).
 
 Both local judges favour the answer shown first and flip two to three times as often as
 GPT-4. Abstaining on flips brings them level with GPT-4 on the pairs they answer, but
-those are the easier pairs and they skip a third or more. There is no sign of length bias
-beyond what the experts themselves show. Intervals are about ±7 points, so the 3B vs. 7B
+those are easier pairs and a third or more are skipped. No length bias beyond the experts'. Intervals are about ±7 points, so the 3B vs. 7B
 differences are not significant. [reports/judge_bias_common_keys.md](reports/judge_bias_common_keys.md)
 
 **Where judges disagree with experts** (S1, % agreement; local judges with flip → tie):
@@ -89,13 +87,11 @@ p < 0.05.
 | GPT-4 → Qwen2.5-7B, swap + flip → tie | 200 | −11.5 [−17.7, −5.8] | fail |
 
 The gate catches the big drop from GPT-4 to a local judge. It also fails Llama when only
-the answer order changes: with a position-biased judge, a nuisance change looks like a
-real regression, which is a good argument for swapping before gating. In a simulation on
-the GPT-4 scores (27 % of items re-scored at random per run, as measured between answer
-orders; the drop itself is injected), the rule fails 2–4 % of unchanged candidates and
-catches a 5-point drop 55 % of the time at 200 items and 99 % at 800. Proving a candidate
-is no more than 2 points worse (non-inferiority) is much harder: that rule fails 40–84 %
-of unchanged candidates at 100–800 items.
+the answer order changes: a nuisance change looks like a regression, so swap before gating. In a simulation on the GPT-4 scores (27 % of
+items re-scored at random per run, as measured between answer orders; the drop is
+injected), the rule fails 2–4 % of unchanged candidates and catches a 5-point drop 55 %
+of the time at 200 items and 99 % at 800. A non-inferiority rule (no more than 2 points
+worse) fails 40–84 % of unchanged candidates at 100–800 items.
 [reports/regression_gate.md](reports/regression_gate.md)
 
 **Cost-aware router.** Llama-3.2-3B judges first; if its verdict flips when the answers are
@@ -114,9 +110,9 @@ the three-tier cascade gives up 2.8 points (not significant) for 77 % less. A fl
 real warning sign: Llama agrees with the experts 69 % of the time when its orders agree
 and 37 % when they don't. At the same cost, sending a random share of keys to GPT-4
 instead scores 6–7 points lower. An oracle that knew the expert labels would reach 80.8 %,
-so there is headroom the flip signal doesn't capture. Costs use illustrative list prices
-(`configs/mtbench.yaml`) and estimated GPT-4 token counts; the share of keys reaching GPT-4
-is the price-free number. [reports/router.md](reports/router.md)
+so the flip signal leaves headroom. Costs use illustrative list prices
+(`configs/mtbench.yaml`); the share of keys reaching GPT-4 is the price-free number.
+[reports/router.md](reports/router.md)
 
 ## Repository structure
 
@@ -124,20 +120,16 @@ is the price-free number. [reports/router.md](reports/router.md)
 llm-eval-harness/
 ├── configs/mtbench.yaml        # dataset revision, bootstrap settings, judge model
 ├── src/llmeval/
-│   ├── download.py             # llmeval-download: MT-Bench parquet at a pinned revision
-│   ├── mtbench.py              # canonical vote loader, llmeval-stats
+│   ├── download.py, mtbench.py # pinned MT-Bench download, canonical vote loader
 │   ├── metrics.py              # agreement, kappa, cluster bootstrap
 │   ├── agreement.py            # llmeval-agreement: GPT-4 vs. human sanity check
 │   ├── judge.py                # prompt, [[A]]/[[B]]/[[C]] parser, swap-and-aggregate
-│   ├── backends.py             # Fake, Anthropic and MLX backends with cost and latency
-│   ├── store.py                # resumable JSONL run store
+│   ├── backends.py, store.py   # Fake, Anthropic, MLX backends; resumable JSONL run store
 │   ├── run_judge.py            # llmeval-judge: judge pairs in both orders
 │   ├── bias.py                 # llmeval-bias: agreement, position and length bias
 │   ├── errors.py               # llmeval-errors: disagreement by category, consensus, gap
-│   ├── gate.py                 # llmeval-gate / llmeval-scores: paired regression gate
-│   ├── gate_study.py           # llmeval-gate-study: gate on real runs + power simulation
-│   ├── router.py               # cascade router: live (route_pair) and offline replay
-│   └── router_study.py         # llmeval-router: quality vs. cost of routing policies
+│   ├── gate.py, gate_study.py  # paired regression gate, power simulation
+│   └── router.py, router_study.py  # cascade router (live and offline replay), cost study
 ├── evals/                      # baseline and candidate scores checked by the gate workflow
 ├── reports/                    # generated tables and figures; judgments/ = verdict CSVs
 ├── .github/workflows/          # ci.yml (lint + tests), eval-gate.yml (blocks regressions)
@@ -155,16 +147,13 @@ llmeval-judge --backend mlx:mlx-community/Qwen2.5-7B-Instruct-4bit \
               --name qwen2.5-7b --n-keys 200      # about 10 s per pair on an M5
 llmeval-bias llama-3.2-3b qwen2.5-7b --common-keys --out reports/judge_bias_common_keys
 llmeval-errors llama-3.2-3b qwen2.5-7b
-llmeval-gate-study
-llmeval-router          # reports/router.md (needs the two judge runs above)
+llmeval-gate-study && llmeval-router    # router needs the judge runs above
 pytest -q
 ```
 
-To gate your own change, write per-item scores (`id,group,score`) for the accepted and
-the proposed run to `evals/baseline.csv` and `evals/candidate.csv` and open a pull
-request; locally, `llmeval-gate evals/baseline.csv evals/candidate.csv` exits 1 on a
-regression. The Claude judge requires an Anthropic API key (`ANTHROPIC_API_KEY`); tests
-mock it.
+To gate a change, write per-item scores (`id,group,score`) to `evals/baseline.csv` and
+`evals/candidate.csv`; `llmeval-gate evals/baseline.csv evals/candidate.csv` exits 1 on a
+regression. The Claude judge requires an Anthropic API key; tests mock it.
 
 ## Design decisions
 
@@ -174,18 +163,17 @@ mock it.
 | Bootstrap over questions, not votes | Votes on one question are correlated; per-vote intervals would be too narrow. |
 | Judge every pair in both orders | Position bias is the largest judge error here and can only be seen by swapping. |
 | Sign test + tolerance for the gate | Few false alarms on noisy runs; non-inferiority needs far more items than a typical eval set. |
-| Verdict CSVs committed, model text not | Reports can be rebuilt without the models; full outputs stay in `runs/` locally. |
 
 ## Limitations and future work
 
-- Two small local judges and 200–400 keys; the Claude judge is built and tested with a
-  mocked client but has not been run. Larger samples are needed to separate judges.
-- The judge prompt has no reference answer; MT-Bench uses reference-guided grading for
-  maths and reasoning, and that is where my judges fail most. Next step.
+- Two small local judges on 200–400 keys; the Claude judge is tested with a mocked
+  client but not run. Larger samples are needed to separate judges.
+- The judge prompt has no reference answer, unlike MT-Bench's reference-guided grading
+  for maths and reasoning, where my judges fail most. Next step.
 - Expert labels are noisy (split votes), which caps any judge's agreement.
 - The power numbers come from a simple churn model, not from repeated real runs.
-- The router is evaluated on 197 keys from 72 questions, so its intervals are wide, and
-  GPT-4 stands in as the top tier through its released votes rather than a live call.
+- The router is evaluated on 197 keys from 72 questions, so its intervals are wide, and GPT-4 stands in
+  through its released votes rather than a live call.
 
 ## License
 
